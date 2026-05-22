@@ -1,0 +1,145 @@
+# Scripts for adding, deleting, moving, consuming, and listing inventory by location.
+# These work from Home Assistant UI, dashboards, automations, Assist bridges, and AppDaemon events.
+
+inventory_add_item:
+  alias: Inventory Add Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    category:
+      required: true
+      selector:
+        text:
+    location:
+      required: true
+      selector:
+        select:
+          options:
+            - fridge
+            - freezer
+            - pantry
+            - basement storage
+            - bathroom
+            - laundry
+            - kitchen
+            - medicine cabinet
+    quantity:
+      default: 1
+      selector:
+        number:
+          min: 0
+          mode: box
+    unit:
+      default: pcs
+      selector:
+        text:
+    bought_on:
+      selector:
+        date:
+    expiry_date:
+      selector:
+        date:
+    low_stock_threshold:
+      selector:
+        number:
+          min: 0
+          mode: box
+  sequence:
+    - service: home_manager_agent.add_item
+      data:
+        name: "{{ name }}"
+        category: "{{ category }}"
+        location: "{{ location }}"
+        quantity: "{{ quantity | default(1) }}"
+        unit: "{{ unit | default('pcs') }}"
+        bought_on: "{{ bought_on | default(none) }}"
+        expiry_date: "{{ expiry_date | default(none) }}"
+        low_stock_threshold: "{{ low_stock_threshold | default(none) }}"
+
+inventory_delete_item:
+  alias: Inventory Delete Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+  sequence:
+    - service: home_manager_agent.remove_item
+      data:
+        name: "{{ name }}"
+
+inventory_move_item:
+  alias: Inventory Move Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    location:
+      required: true
+      selector:
+        select:
+          options:
+            - fridge
+            - freezer
+            - pantry
+            - basement storage
+            - bathroom
+            - laundry
+            - kitchen
+            - medicine cabinet
+  sequence:
+    - service: home_manager_agent.move_item
+      data:
+        name: "{{ name }}"
+        location: "{{ location }}"
+
+inventory_consume_item:
+  alias: Inventory Consume Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    amount:
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 0
+          mode: box
+  sequence:
+    - service: home_manager_agent.consume_item
+      data:
+        name: "{{ name }}"
+        amount: "{{ amount }}"
+
+inventory_list_fridge:
+  alias: Inventory List Fridge
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: fridge
+
+inventory_list_basement_storage:
+  alias: Inventory List Basement Storage
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: basement storage
+
+inventory_list_bathroom:
+  alias: Inventory List Bathroom
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: bathroom

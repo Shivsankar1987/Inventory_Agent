@@ -1,0 +1,11 @@
+{
+  "domain": "home_manager_agent",
+  "name": "Home Manager Agent",
+  "codeowners": [],
+  "config_flow": false,
+  "dependencies": [],
+  "documentation": "https://github.com/local/home_manager_agent",
+  "iot_class": "local_push",
+  "requirements": ["PyMySQL==1.1.1"],
+  "version": "0.1.0"
+}

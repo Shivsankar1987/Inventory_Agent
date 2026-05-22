@@ -1,0 +1,22 @@
+{
+  "title": "Home Manager Agent",
+  "entity": {
+    "sensor": {
+      "total_items": {
+        "name": "Total items"
+      },
+      "expired_items": {
+        "name": "Expired items"
+      },
+      "expiring_soon_items": {
+        "name": "Expiring soon items"
+      },
+      "low_stock_items": {
+        "name": "Low stock items"
+      },
+      "last_daily_check": {
+        "name": "Last daily check"
+      }
+    }
+  }
+}

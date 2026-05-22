@@ -1,0 +1,21 @@
+check_home_manager_now:
+  alias: Check home manager now
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: check
+
+ask_home_manager_for_vegetables:
+  alias: Ask home manager for vegetables
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: vegetables
+
+ask_home_manager_for_shopping:
+  alias: Ask home manager for shopping suggestions
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: shopping_suggestions

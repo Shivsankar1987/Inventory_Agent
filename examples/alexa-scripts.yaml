@@ -1,0 +1,113 @@
+# Alexa-friendly scripts for Home Manager Agent.
+#
+# Import these into Home Assistant scripts, then expose the scripts to Alexa.
+# You can trigger them directly with names such as:
+#   "Alexa, turn on Inventory Check"
+#
+# For more natural phrases, create Alexa routines that run these scripts.
+
+alexa_inventory_check:
+  alias: Inventory Check
+  icon: mdi:clipboard-check-outline
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: check
+
+alexa_inventory_shopping_suggestions:
+  alias: Inventory Shopping Suggestions
+  icon: mdi:cart-outline
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: shopping_suggestions
+
+alexa_food_inventory:
+  alias: Food Inventory
+  icon: mdi:food-apple
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: food
+
+alexa_available_vegetables:
+  alias: Available Vegetables
+  icon: mdi:carrot
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: vegetables
+
+alexa_available_fruits:
+  alias: Available Fruits
+  icon: mdi:fruit-grapes
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: fruits
+
+alexa_home_inventory:
+  alias: Home Inventory
+  icon: mdi:home-variant
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: home
+
+alexa_cleaning_inventory:
+  alias: Cleaning Inventory
+  icon: mdi:spray-bottle
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: cleaning
+
+alexa_expiring_items:
+  alias: Expiring Items
+  icon: mdi:calendar-alert
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        expires_within_days: 7
+
+alexa_low_stock_items:
+  alias: Low Stock Items
+  icon: mdi:alert-circle-outline
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        low_stock_only: true
+
+alexa_fridge_inventory:
+  alias: Fridge Inventory
+  icon: mdi:fridge-outline
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: fridge
+
+alexa_basement_storage_inventory:
+  alias: Basement Storage Inventory
+  icon: mdi:warehouse
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: basement storage
+
+alexa_bathroom_inventory:
+  alias: Bathroom Inventory
+  icon: mdi:shower
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: bathroom

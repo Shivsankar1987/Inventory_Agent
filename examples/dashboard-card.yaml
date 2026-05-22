@@ -1,0 +1,8 @@
+type: entities
+title: Home Manager
+entities:
+  - entity: sensor.home_manager_agent_total_items
+  - entity: sensor.home_manager_agent_expired_items
+  - entity: sensor.home_manager_agent_expiring_soon_items
+  - entity: sensor.home_manager_agent_low_stock_items
+  - entity: sensor.home_manager_agent_last_daily_check

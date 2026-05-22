@@ -1,0 +1,26 @@
+home_manager_add_milk:
+  alias: Add milk to home manager
+  sequence:
+    - service: home_manager_agent.add_item
+      data:
+        name: Milk
+        category: food
+        location: fridge
+        quantity: 2
+        unit: liter
+        bought_on: "2026-05-20"
+        expiry_date: "2026-05-27"
+        low_stock_threshold: 1
+
+home_manager_check_now:
+  alias: Home manager check now
+  sequence:
+    - service: home_manager_agent.daily_check
+
+home_manager_list_vegetables:
+  alias: List vegetables
+  sequence:
+    - service: home_manager_agent.list_items
+      data:
+        category: vegetables
+      response_variable: vegetables

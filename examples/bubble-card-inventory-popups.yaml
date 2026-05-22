@@ -1,0 +1,183 @@
+# Bubble Card dashboard example for Home Manager Agent.
+# Requires Bubble Card from HACS and the AppDaemon section sensors.
+
+type: vertical-stack
+cards:
+  - type: horizontal-stack
+    cards:
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Food_Inventory
+        icon: mdi:food-apple
+        tap_action:
+          action: navigate
+          navigation_path: "#food_inventory"
+
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Vegetables & Fruits
+        icon: mdi:fruit-cherries
+        tap_action:
+          action: navigate
+          navigation_path: "#vegetables_fruits"
+
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Home_Inventory
+        icon: mdi:home-variant
+        tap_action:
+          action: navigate
+          navigation_path: "#home_inventory"
+
+  - type: custom:bubble-card
+    card_type: pop-up
+    hash: "#food_inventory"
+    name: Food_Inventory
+    icon: mdi:food-apple
+
+  - type: entities
+    title: Food_Inventory
+    entities:
+      - entity: sensor.home_manager_food_inventory
+        name: Items
+      - entity: sensor.home_manager_agent_expired_items
+        name: Expired
+      - entity: sensor.home_manager_agent_expiring_soon_items
+        name: Expiring soon
+      - entity: sensor.home_manager_agent_low_stock_items
+        name: Low stock
+
+  - type: markdown
+    content: |
+      {{ state_attr('sensor.home_manager_food_inventory', 'message') or 'No food items found.' }}
+
+  - type: horizontal-stack
+    cards:
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Refresh
+        icon: mdi:refresh
+        tap_action:
+          action: call-service
+          service: homeassistant.fire_event
+          data:
+            event_type: home_manager_agent_command
+            event_data:
+              action: list
+              category: food
+
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Shopping
+        icon: mdi:cart-outline
+        tap_action:
+          action: call-service
+          service: homeassistant.fire_event
+          data:
+            event_type: home_manager_agent_command
+            event_data:
+              action: shopping_suggestions
+
+  - type: custom:bubble-card
+    card_type: pop-up
+    hash: "#vegetables_fruits"
+    name: Available Vegetables and Fruits
+    icon: mdi:fruit-cherries
+
+  - type: entities
+    title: Available Vegetables and Fruits
+    entities:
+      - entity: sensor.home_manager_vegetables_fruits
+        name: Items
+      - entity: sensor.home_manager_agent_expiring_soon_items
+        name: Expiring soon
+      - entity: sensor.home_manager_agent_low_stock_items
+        name: Low stock
+
+  - type: markdown
+    content: |
+      {{ state_attr('sensor.home_manager_vegetables_fruits', 'message') or 'No vegetables or fruits found.' }}
+
+  - type: horizontal-stack
+    cards:
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Vegetables
+        icon: mdi:carrot
+        tap_action:
+          action: call-service
+          service: homeassistant.fire_event
+          data:
+            event_type: home_manager_agent_command
+            event_data:
+              action: list
+              category: vegetables
+
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Fruits
+        icon: mdi:fruit-grapes
+        tap_action:
+          action: call-service
+          service: homeassistant.fire_event
+          data:
+            event_type: home_manager_agent_command
+            event_data:
+              action: list
+              category: fruits
+
+  - type: custom:bubble-card
+    card_type: pop-up
+    hash: "#home_inventory"
+    name: Home_Inventory
+    icon: mdi:home-variant
+
+  - type: entities
+    title: Home_Inventory
+    entities:
+      - entity: sensor.home_manager_home_inventory
+        name: Items
+      - entity: sensor.home_manager_agent_low_stock_items
+        name: Low stock
+      - entity: sensor.home_manager_agent_last_daily_check
+        name: Last check
+
+  - type: markdown
+    content: |
+      {{ state_attr('sensor.home_manager_home_inventory', 'message') or 'No home inventory items found.' }}
+
+  - type: horizontal-stack
+    cards:
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Cleaning
+        icon: mdi:spray-bottle
+        tap_action:
+          action: call-service
+          service: homeassistant.fire_event
+          data:
+            event_type: home_manager_agent_command
+            event_data:
+              action: list
+              category: cleaning
+
+      - type: custom:bubble-card
+        card_type: button
+        button_type: name
+        name: Check
+        icon: mdi:clipboard-check-outline
+        tap_action:
+          action: call-service
+          service: homeassistant.fire_event
+          data:
+            event_type: home_manager_agent_command
+            event_data:
+              action: check

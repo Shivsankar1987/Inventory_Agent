@@ -1,0 +1,31 @@
+# Natural-language command scripts for the AppDaemon Home Manager Agent.
+
+home_manager_text_command:
+  alias: Home Manager Text Command
+  mode: queued
+  fields:
+    text:
+      required: true
+      selector:
+        text:
+          multiline: true
+  sequence:
+    - event: home_manager_agent_text_command
+      event_data:
+        text: "{{ text }}"
+
+home_manager_add_milk_natural:
+  alias: Home Manager Add Milk Natural
+  mode: single
+  sequence:
+    - event: home_manager_agent_text_command
+      event_data:
+        text: Add 2 liters of milk to the fridge, bought today, expires in 7 days
+
+home_manager_ask_fridge_natural:
+  alias: Home Manager Ask Fridge Natural
+  mode: single
+  sequence:
+    - event: home_manager_agent_text_command
+      event_data:
+        text: What is available in the fridge?

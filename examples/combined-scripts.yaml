@@ -1,0 +1,321 @@
+# Combined Home Manager Agent scripts.
+# Paste this whole file into /config/scripts.yaml, or merge the blocks into your existing scripts.yaml.
+
+alexa_inventory_check:
+  alias: Inventory Check
+  icon: mdi:clipboard-check-outline
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: check
+
+alexa_inventory_shopping_suggestions:
+  alias: Inventory Shopping Suggestions
+  icon: mdi:cart-outline
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: shopping_suggestions
+
+alexa_food_inventory:
+  alias: Food Inventory
+  icon: mdi:food-apple
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: food
+
+alexa_available_vegetables:
+  alias: Available Vegetables
+  icon: mdi:carrot
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: vegetables
+
+alexa_available_fruits:
+  alias: Available Fruits
+  icon: mdi:fruit-grapes
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: fruits
+
+alexa_home_inventory:
+  alias: Home Inventory
+  icon: mdi:home-variant
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: home
+
+alexa_cleaning_inventory:
+  alias: Cleaning Inventory
+  icon: mdi:spray-bottle
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: cleaning
+
+alexa_expiring_items:
+  alias: Expiring Items
+  icon: mdi:calendar-alert
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        expires_within_days: 7
+
+alexa_low_stock_items:
+  alias: Low Stock Items
+  icon: mdi:alert-circle-outline
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        low_stock_only: true
+
+alexa_fridge_inventory:
+  alias: Fridge Inventory
+  icon: mdi:fridge-outline
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: fridge
+
+alexa_basement_storage_inventory:
+  alias: Basement Storage Inventory
+  icon: mdi:warehouse
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: basement storage
+
+alexa_bathroom_inventory:
+  alias: Bathroom Inventory
+  icon: mdi:shower
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: bathroom
+
+inventory_add_item:
+  alias: Inventory Add Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    category:
+      required: true
+      selector:
+        text:
+    location:
+      required: true
+      selector:
+        select:
+          options:
+            - fridge
+            - freezer
+            - pantry
+            - basement storage
+            - bathroom
+            - laundry
+            - kitchen
+            - medicine cabinet
+    quantity:
+      default: 1
+      selector:
+        number:
+          min: 0
+          mode: box
+    unit:
+      default: pcs
+      selector:
+        text:
+    bought_on:
+      selector:
+        date:
+    expiry_date:
+      selector:
+        date:
+    low_stock_threshold:
+      selector:
+        number:
+          min: 0
+          mode: box
+  sequence:
+    - service: home_manager_agent.add_item
+      data:
+        name: "{{ name }}"
+        category: "{{ category }}"
+        location: "{{ location }}"
+        quantity: "{{ quantity | default(1) }}"
+        unit: "{{ unit | default('pcs') }}"
+        bought_on: "{{ bought_on | default(none) }}"
+        expiry_date: "{{ expiry_date | default(none) }}"
+        low_stock_threshold: "{{ low_stock_threshold | default(none) }}"
+
+inventory_delete_item:
+  alias: Inventory Delete Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+  sequence:
+    - service: home_manager_agent.remove_item
+      data:
+        name: "{{ name }}"
+
+inventory_move_item:
+  alias: Inventory Move Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    location:
+      required: true
+      selector:
+        select:
+          options:
+            - fridge
+            - freezer
+            - pantry
+            - basement storage
+            - bathroom
+            - laundry
+            - kitchen
+            - medicine cabinet
+  sequence:
+    - service: home_manager_agent.move_item
+      data:
+        name: "{{ name }}"
+        location: "{{ location }}"
+
+inventory_consume_item:
+  alias: Inventory Consume Item
+  mode: queued
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    amount:
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 0
+          mode: box
+  sequence:
+    - service: home_manager_agent.consume_item
+      data:
+        name: "{{ name }}"
+        amount: "{{ amount }}"
+
+inventory_list_fridge:
+  alias: Inventory List Fridge
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: fridge
+
+inventory_list_basement_storage:
+  alias: Inventory List Basement Storage
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: basement storage
+
+inventory_list_bathroom:
+  alias: Inventory List Bathroom
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        location: bathroom
+
+home_manager_text_command:
+  alias: Home Manager Text Command
+  mode: queued
+  fields:
+    text:
+      required: true
+      selector:
+        text:
+          multiline: true
+  sequence:
+    - event: home_manager_agent_text_command
+      event_data:
+        text: "{{ text }}"
+
+home_manager_add_milk_natural:
+  alias: Home Manager Add Milk Natural
+  mode: single
+  sequence:
+    - event: home_manager_agent_text_command
+      event_data:
+        text: Add 2 liters of milk to the fridge, bought today, expires in 7 days
+
+home_manager_ask_fridge_natural:
+  alias: Home Manager Ask Fridge Natural
+  mode: single
+  sequence:
+    - event: home_manager_agent_text_command
+      event_data:
+        text: What is available in the fridge?
+
+check_home_manager_now:
+  alias: Check home manager now
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: check
+
+ask_home_manager_for_vegetables:
+  alias: Ask home manager for vegetables
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: list
+        category: vegetables
+
+ask_home_manager_for_shopping:
+  alias: Ask home manager for shopping suggestions
+  mode: single
+  sequence:
+    - event: home_manager_agent_command
+      event_data:
+        action: shopping_suggestions

@@ -1,0 +1,52 @@
+home_manager_agent:
+  module: home_manager_agent
+  class: HomeManagerAgent
+  expiry_warning_days: 7
+  daily_check_time: "08:00:00"
+  cache_seconds: 60
+  max_items_in_message: 12
+  call_integration_daily_check: false
+  enable_dashboard_sensors: true
+  refresh_dashboard_on_start: true
+  dashboard_min_refresh_seconds: 30
+  watch_summary_sensors: false
+  notify_service:
+    - notify.mobile_app_shivphone
+    - notify.mobile_app_saiphone
+  database:
+    host: core-mariadb
+    port: 3306
+    username: inventory_user
+    password: !secret inventory_db_password
+    name: inventory_db
+  llm:
+    provider: openai
+    api_key: !secret openai_api_key
+    model: gpt-4o-mini
+    timeout: 30
+  alexa_endpoint: home_manager_alexa
+  alexa_shared_secret: !secret home_manager_alexa_secret
+  dashboard_sections:
+    food_inventory:
+      entity: sensor.home_manager_food_inventory
+      name: Food_Inventory
+      icon: mdi:food-apple
+      categories:
+        - food
+    vegetables_fruits:
+      entity: sensor.home_manager_vegetables_fruits
+      name: Available Vegetables and Fruits
+      icon: mdi:fruit-cherries
+      categories:
+        - vegetables
+        - fruits
+    home_inventory:
+      entity: sensor.home_manager_home_inventory
+      name: Home_Inventory
+      icon: mdi:home-variant
+      categories:
+        - home
+        - household
+        - cleaning
+        - soap
+        - detergent

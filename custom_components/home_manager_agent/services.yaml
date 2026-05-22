@@ -1,0 +1,156 @@
+add_item:
+  name: Add item
+  description: Add or replace a household inventory item.
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    category:
+      selector:
+        text:
+    location:
+      selector:
+        text:
+    quantity:
+      default: 1
+      selector:
+        number:
+          min: 0
+          mode: box
+    unit:
+      default: pcs
+      selector:
+        text:
+    bought_on:
+      selector:
+        date:
+    expiry_date:
+      selector:
+        date:
+    low_stock_threshold:
+      selector:
+        number:
+          min: 0
+          mode: box
+    notes:
+      selector:
+        text:
+          multiline: true
+    tags:
+      selector:
+        object:
+
+update_item:
+  name: Update item
+  description: Update fields on an existing inventory item.
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    category:
+      selector:
+        text:
+    location:
+      selector:
+        text:
+    quantity:
+      selector:
+        number:
+          min: 0
+          mode: box
+    unit:
+      selector:
+        text:
+    bought_on:
+      selector:
+        date:
+    expiry_date:
+      selector:
+        date:
+    low_stock_threshold:
+      selector:
+        number:
+          min: 0
+          mode: box
+    notes:
+      selector:
+        text:
+          multiline: true
+    tags:
+      selector:
+        object:
+
+remove_item:
+  name: Remove item
+  description: Remove an inventory item completely.
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+
+move_item:
+  name: Move item
+  description: Move an inventory item to another location such as fridge, basement storage, or bathroom.
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    location:
+      required: true
+      selector:
+        text:
+
+consume_item:
+  name: Consume item
+  description: Reduce an item's quantity and remove it when the quantity reaches zero.
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    amount:
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 0
+          mode: box
+
+list_items:
+  name: List items
+  description: List inventory items with optional filters.
+  fields:
+    category:
+      selector:
+        text:
+    location:
+      selector:
+        text:
+    tag:
+      selector:
+        text:
+    expires_within_days:
+      selector:
+        number:
+          min: 0
+          mode: box
+    include_expired:
+      default: true
+      selector:
+        boolean:
+    low_stock_only:
+      default: false
+      selector:
+        boolean:
+
+daily_check:
+  name: Daily check
+  description: Check expired, expiring soon, and low-stock items and send notifications.
+
+shopping_suggestions:
+  name: Shopping suggestions
+  description: Return suggested items to buy based on expiry and low stock.

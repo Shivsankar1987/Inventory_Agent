@@ -1,0 +1,13 @@
+home_manager_agent:
+  database:
+    host: core-mariadb
+    port: 3306
+    username: inventory_user
+    password: !secret inventory_db_password
+    name: inventory_db
+  expiry_warning_days: 7
+  enable_daily_check: false
+  notify_service:
+    - notify.mobile_app_shivphone
+    - notify.mobile_app_saiphone
+  daily_check_time: "08:00:00"
