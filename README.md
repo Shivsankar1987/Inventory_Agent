@@ -78,6 +78,8 @@ See `examples/` for starter configuration, scripts, and a simple dashboard card.
 
 For one paste-ready Home Assistant scripts file, use [examples/combined-scripts.yaml](/C:/Workspace/Inventory_Agent/Inventory_Agent/examples/combined-scripts.yaml).
 
+For a full beginner-friendly rebuild manual covering MariaDB, Home Assistant, AppDaemon, Bubble Card, Cloudflare, OpenAI, and Alexa, see [docs/home_manager_full_setup_manual.md](/C:/Workspace/Inventory_Agent/Inventory_Agent/docs/home_manager_full_setup_manual.md). A PDF copy is included at [docs/home_manager_full_setup_manual.pdf](/C:/Workspace/Inventory_Agent/Inventory_Agent/docs/home_manager_full_setup_manual.pdf).
+
 ## AppDaemon Agent Layer
 
 After the Home Assistant integration is working, copy [appdaemon/apps/home_manager_agent.py](/C:/Workspace/Inventory_Agent/Inventory_Agent/appdaemon/apps/home_manager_agent.py) into your AppDaemon `apps` folder and merge [appdaemon/apps/apps.yaml](/C:/Workspace/Inventory_Agent/Inventory_Agent/appdaemon/apps/apps.yaml) into your AppDaemon `apps.yaml`.
