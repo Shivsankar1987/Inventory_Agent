@@ -8,11 +8,17 @@ The integration stores item names, categories, locations, quantities, purchase d
 
 - Add or update inventory items from Home Assistant service calls.
 - Track expiry dates, purchase dates, quantity, unit, category, location, tags, and notes.
+- Track purchase price, purchase store, and purchase currency when provided.
+- Automatically set vegetables/fruits to a 7-day freshness window when no expiry date is given.
+- Reduce inventory by weight, by percentage, or to a target remaining weight.
+- When fresh vegetables/fruits are added before old ones are finished, the old record is renamed to `old ...` and the fresh item becomes the active record.
+- Automatically track leftovers in the fridge with a 2-day window and allow duplicate leftover entries.
 - Store inventory in MariaDB from the start.
 - Run an AppDaemon agent layer for daily reports, alerts, and command events.
 - Consume or remove items when they are used.
-- Move items between locations such as fridge, basement storage, bathroom, pantry, freezer, and laundry.
+- Move items between locations such as fridge, basement, bathroom, pantry, freezer, and laundry.
 - List items by category, location, tag, expiry window, or low-stock status.
+- Add or remove multiple items in one natural-language request through AppDaemon.
 - Run a daily check for expired, expiring soon, and low-stock items.
 - Create persistent notifications and optionally send a notification through your configured `notify.*` service.
 - Expose dashboard sensors:
@@ -176,6 +182,7 @@ What this means:
 - Optional summary sensor watchers are disabled unless you set `watch_summary_sensors: true`.
 - Long notifications are capped to 12 visible items.
 - Only AppDaemon runs the daily workflow, so Home Assistant does not do a duplicate daily check.
+- Missing item fields remain unknown instead of being filled with invented defaults.
 
 The cloud LLM is used only when `home_manager_agent_text_command` is fired. Normal daily checks, dashboard popups, Alexa fixed scripts, and shopping suggestions do not call the LLM.
 
@@ -191,6 +198,60 @@ DROP TABLE IF EXISTS inventory_items;
 Then restart Home Assistant. The integration will recreate the table with the correct schema.
 
 The same SQL is saved at [examples/reset-inventory-table.sql](/C:/Workspace/Inventory_Agent/Inventory_Agent/examples/reset-inventory-table.sql).
+
+## Bulk Export and Import With Excel
+
+The integration includes an authenticated Home Assistant page for Excel download and upload:
+
+```text
+http://homeassistant.local:8123/api/home_manager_agent/bulk
+```
+
+Open that URL while logged into Home Assistant. From there you can:
+
+- download the current MariaDB inventory as `home_manager_inventory.xlsx`
+- edit the file in Excel
+- upload it again
+- optionally tick `Replace database with this sheet` to make MariaDB match the spreadsheet exactly
+
+The Excel file supports these operations in the `operation` column:
+
+- `add`
+- `update`
+- `delete` or `remove`
+
+Columns:
+
+```text
+operation, name, item_type, category, location, quantity, unit, bought_on,
+days_since_bought, purchase_price, purchase_store, purchase_currency, expiry_date,
+low_stock_threshold, notes, tags, item_id, updated_at
+```
+
+`days_since_bought`, `item_id`, and `updated_at` are system/reference fields. You normally edit `name`, `item_type`, `category`, `location`, `quantity`, `unit`, `bought_on`, purchase fields, expiry fields, notes, and tags.
+
+The older command-line import/export helpers remain in [examples/](/C:/Workspace/Inventory_Agent/Inventory_Agent/examples), but the Home Assistant GUI is the recommended method.
+
+## Produce and Leftover Rules
+
+For vegetables and fruits:
+
+- If `category` is `vegetables` or `fruits` and `bought_on` is missing, Home Manager uses today.
+- If `expiry_date` is missing, it sets expiry to 7 days after `bought_on`.
+- If you add the same vegetable/fruit again before the old one is removed, the previous item is renamed, for example `Tomatoes` becomes `old Tomatoes`, and the new item is stored as `Tomatoes`.
+- You can say natural-language commands such as `reduce tomatoes by 50 percent`, `reduce tomatoes by 250 grams`, or `reduce tomatoes to 500 grams`.
+- `grams` and `kg` are converted against the item's stored unit when possible.
+- `days_since_bought` is recalculated and stored in MariaDB.
+- The daily AppDaemon report lists produce that is 7 or more days old.
+
+For leftovers:
+
+- Say or enter names such as `leftover rice` or `left over rice`.
+- Home Manager sets `item_type: leftover`, `category: leftovers`, and tag `leftover`.
+- If `bought_on` is missing, it uses today.
+- If `expiry_date` is missing, it sets expiry to 2 days after `bought_on`.
+- Duplicate leftovers are allowed, so two separate leftover rice entries can exist.
+- Ask for leftovers with phrases like `list leftover food in fridge`.
 
 ## Bubble Card Dashboard
 
@@ -338,6 +399,8 @@ For nicer phrases, create Alexa routines such as:
 Each routine should run the matching Home Assistant script.
 
 Free-form item entry, such as "add two liters of milk expiring Friday", needs a custom Alexa skill or a Home Assistant Assist/LLM bridge because normal Alexa-exposed scripts do not pass arbitrary spoken item names, quantities, and dates into Home Assistant reliably.
+
+For the Alexa-hosted Python skill code with basic Echo Show/Alexa app cards, use [examples/alexa-hosted-python-lambda.py](/C:/Workspace/Inventory_Agent/Inventory_Agent/examples/alexa-hosted-python-lambda.py). Simple cards can show the same details that Alexa speaks. Richer Echo Show layouts need Alexa Presentation Language (APL), which can be added later.
 
 For Home Assistant UI or dashboard forms, use [examples/inventory-location-management-scripts.yaml](/C:/Workspace/Inventory_Agent/Inventory_Agent/examples/inventory-location-management-scripts.yaml). It includes field-based scripts for adding, deleting, moving, consuming, and listing inventory by location.
 

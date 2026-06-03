@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, time
 import logging
 from typing import Any
+from uuid import uuid4
 
 import voluptuous as vol
 
@@ -18,6 +19,7 @@ from .const import (
     ATTR_AMOUNT,
     ATTR_BOUGHT_ON,
     ATTR_CATEGORY,
+    ATTR_ITEM_TYPE,
     ATTR_EXPIRES_WITHIN_DAYS,
     ATTR_EXPIRY_DATE,
     ATTR_INCLUDE_EXPIRED,
@@ -26,8 +28,13 @@ from .const import (
     ATTR_LOW_STOCK_THRESHOLD,
     ATTR_NAME,
     ATTR_NOTES,
+    ATTR_PERCENTAGE,
+    ATTR_PURCHASE_CURRENCY,
+    ATTR_PURCHASE_PRICE,
+    ATTR_PURCHASE_STORE,
     ATTR_QUANTITY,
     ATTR_TAGS,
+    ATTR_TARGET_QUANTITY,
     ATTR_UNIT,
     CONF_DAILY_CHECK_TIME,
     CONF_DATABASE,
@@ -52,10 +59,12 @@ from .const import (
     SERVICE_LIST_ITEMS,
     SERVICE_MOVE_ITEM,
     SERVICE_REMOVE_ITEM,
+    SERVICE_REFRESH_DERIVED_FIELDS,
     SERVICE_SHOPPING_SUGGESTIONS,
     SERVICE_UPDATE_ITEM,
 )
 from .model import InventoryItem, parse_date
+from .bulk import register_bulk_views
 from .store import InventoryStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,14 +100,18 @@ CONFIG_SCHEMA = vol.Schema(
 
 ITEM_SCHEMA = {
     vol.Required(ATTR_NAME): cv.string,
-    vol.Optional(ATTR_CATEGORY, default="general"): cv.string,
-    vol.Optional(ATTR_LOCATION, default="home"): cv.string,
-    vol.Optional(ATTR_QUANTITY, default=1): vol.Coerce(float),
-    vol.Optional(ATTR_UNIT, default="pcs"): cv.string,
+    vol.Optional(ATTR_ITEM_TYPE): cv.string,
+    vol.Optional(ATTR_CATEGORY): cv.string,
+    vol.Optional(ATTR_LOCATION): cv.string,
+    vol.Optional(ATTR_QUANTITY): vol.Coerce(float),
+    vol.Optional(ATTR_UNIT): cv.string,
     vol.Optional(ATTR_BOUGHT_ON): lambda value: _date_service_value(value),
+    vol.Optional(ATTR_PURCHASE_PRICE): vol.Coerce(float),
+    vol.Optional(ATTR_PURCHASE_STORE): cv.string,
+    vol.Optional(ATTR_PURCHASE_CURRENCY): cv.string,
     vol.Optional(ATTR_EXPIRY_DATE): lambda value: _date_service_value(value),
     vol.Optional(ATTR_LOW_STOCK_THRESHOLD): vol.Coerce(float),
-    vol.Optional(ATTR_NOTES, default=""): cv.string,
+    vol.Optional(ATTR_NOTES): cv.string,
     vol.Optional(ATTR_TAGS, default=[]): vol.All(cv.ensure_list, [cv.string]),
 }
 
@@ -149,15 +162,24 @@ class HomeManagerAgent:
     async def async_add_item(self, data: dict[str, Any]) -> dict[str, Any]:
         item = InventoryItem(
             name=data[ATTR_NAME],
-            category=data.get(ATTR_CATEGORY, "general"),
-            location=data.get(ATTR_LOCATION, "home"),
-            quantity=float(data.get(ATTR_QUANTITY, 1)),
-            unit=data.get(ATTR_UNIT, "pcs"),
+            item_type=data.get(ATTR_ITEM_TYPE),
+            category=data.get(ATTR_CATEGORY),
+            location=data.get(ATTR_LOCATION),
+            quantity=(
+                None
+                if data.get(ATTR_QUANTITY) in (None, "")
+                else float(data[ATTR_QUANTITY])
+            ),
+            unit=data.get(ATTR_UNIT),
             bought_on=parse_date(data.get(ATTR_BOUGHT_ON)),
+            purchase_price=data.get(ATTR_PURCHASE_PRICE),
+            purchase_store=data.get(ATTR_PURCHASE_STORE),
+            purchase_currency=data.get(ATTR_PURCHASE_CURRENCY),
             expiry_date=parse_date(data.get(ATTR_EXPIRY_DATE)),
             low_stock_threshold=data.get(ATTR_LOW_STOCK_THRESHOLD),
             notes=data.get(ATTR_NOTES, ""),
             tags=list(data.get(ATTR_TAGS, [])),
+            item_id=data.get("item_id") or uuid4().hex,
         )
         saved = self.inventory.add_or_update(item, merge_quantity=False)
         await self.async_save_and_refresh()
@@ -173,13 +195,29 @@ class HomeManagerAgent:
         await self.async_save_and_refresh()
         return {"removed": removed.to_dict()}
 
-    async def async_consume_item(self, name: str, amount: float) -> dict[str, Any]:
-        item = self.inventory.consume(name, amount)
+    async def async_consume_item(
+        self,
+        name: str,
+        *,
+        amount: float | None = None,
+        percentage: float | None = None,
+        target_quantity: float | None = None,
+        unit: str | None = None,
+    ) -> dict[str, Any]:
+        if target_quantity is not None:
+            item = self.inventory.set_quantity(name, target_quantity, unit)
+        elif percentage is not None:
+            item = self.inventory.reduce_by_percent(name, percentage)
+        elif amount is not None:
+            item = self.inventory.consume(name, amount, unit)
+        else:
+            raise ValueError("Provide amount, percentage, or target_quantity")
         await self.async_save_and_refresh()
         return {"item": item.to_dict() if item else None, "removed": item is None}
 
     def list_items(self, filters: dict[str, Any]) -> dict[str, Any]:
         items = self.inventory.filter_items(
+            name=filters.get(ATTR_NAME),
             category=filters.get(ATTR_CATEGORY),
             location=filters.get(ATTR_LOCATION),
             tag=filters.get("tag"),
@@ -194,12 +232,19 @@ class HomeManagerAgent:
         return {"count": len(suggestions), "suggestions": suggestions}
 
     async def async_daily_check(self) -> dict[str, Any]:
+        await self.async_refresh_derived_fields()
         summary = self.inventory.summary(self.expiry_warning_days)
         suggestions = self.inventory.shopping_suggestions(self.expiry_warning_days)
         self.last_daily_summary = {**summary, "shopping_suggestions": suggestions}
         self.async_notify_listeners()
         await self._async_send_daily_notification(summary, suggestions)
         return self.last_daily_summary
+
+    async def async_refresh_derived_fields(self) -> dict[str, Any]:
+        changed = self.inventory.refresh_derived_fields()
+        if changed:
+            await self.async_save_and_refresh()
+        return {"updated_items": changed}
 
     async def _async_send_daily_notification(
         self, summary: dict[str, Any], suggestions: list[dict[str, Any]]
@@ -273,6 +318,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.data[DOMAIN] = manager
 
     _register_services(hass, manager)
+    register_bulk_views(hass)
     if domain_config[CONF_ENABLE_DAILY_CHECK]:
         _schedule_daily_check(hass, manager, domain_config[CONF_DAILY_CHECK_TIME])
 
@@ -298,7 +344,13 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
         )
 
     async def consume_item(call: ServiceCall) -> dict[str, Any]:
-        return await manager.async_consume_item(call.data[ATTR_NAME], call.data[ATTR_AMOUNT])
+        return await manager.async_consume_item(
+            call.data[ATTR_NAME],
+            amount=call.data.get(ATTR_AMOUNT),
+            percentage=call.data.get(ATTR_PERCENTAGE),
+            target_quantity=call.data.get(ATTR_TARGET_QUANTITY),
+            unit=call.data.get(ATTR_UNIT),
+        )
 
     async def list_items(call: ServiceCall) -> dict[str, Any]:
         return manager.list_items(dict(call.data))
@@ -309,11 +361,14 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
     async def shopping_suggestions(call: ServiceCall) -> dict[str, Any]:
         return manager.shopping_suggestions()
 
+    async def refresh_derived_fields(call: ServiceCall) -> dict[str, Any]:
+        return await manager.async_refresh_derived_fields()
+
     hass.services.async_register(
         DOMAIN,
         SERVICE_ADD_ITEM,
         add_item,
-        schema=vol.Schema(ITEM_SCHEMA),
+        schema=vol.Schema(ITEM_SCHEMA, extra=vol.ALLOW_EXTRA),
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
@@ -323,16 +378,21 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
         schema=vol.Schema(
             {
                 vol.Required(ATTR_NAME): cv.string,
+                vol.Optional(ATTR_ITEM_TYPE): cv.string,
                 vol.Optional(ATTR_CATEGORY): cv.string,
                 vol.Optional(ATTR_LOCATION): cv.string,
                 vol.Optional(ATTR_QUANTITY): vol.Coerce(float),
                 vol.Optional(ATTR_UNIT): cv.string,
                 vol.Optional(ATTR_BOUGHT_ON): lambda value: _date_service_value(value),
+                vol.Optional(ATTR_PURCHASE_PRICE): vol.Coerce(float),
+                vol.Optional(ATTR_PURCHASE_STORE): cv.string,
+                vol.Optional(ATTR_PURCHASE_CURRENCY): cv.string,
                 vol.Optional(ATTR_EXPIRY_DATE): lambda value: _date_service_value(value),
                 vol.Optional(ATTR_LOW_STOCK_THRESHOLD): vol.Coerce(float),
                 vol.Optional(ATTR_NOTES): cv.string,
                 vol.Optional(ATTR_TAGS): vol.All(cv.ensure_list, [cv.string]),
-            }
+            },
+            extra=vol.ALLOW_EXTRA,
         ),
         supports_response=SupportsResponse.OPTIONAL,
     )
@@ -340,7 +400,18 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
         DOMAIN,
         SERVICE_REMOVE_ITEM,
         remove_item,
-        schema=vol.Schema({vol.Required(ATTR_NAME): cv.string}),
+        schema=vol.Schema(
+            {
+                vol.Required(ATTR_NAME): cv.string,
+                vol.Optional(ATTR_ITEM_TYPE): cv.string,
+                vol.Optional(ATTR_CATEGORY): cv.string,
+                vol.Optional(ATTR_LOCATION): cv.string,
+                vol.Optional(ATTR_QUANTITY): vol.Coerce(float),
+                vol.Optional(ATTR_UNIT): cv.string,
+                vol.Optional(ATTR_TAGS): vol.All(cv.ensure_list, [cv.string]),
+            },
+            extra=vol.ALLOW_EXTRA,
+        ),
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
@@ -348,7 +419,8 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
         SERVICE_MOVE_ITEM,
         move_item,
         schema=vol.Schema(
-            {vol.Required(ATTR_NAME): cv.string, vol.Required(ATTR_LOCATION): cv.string}
+            {vol.Required(ATTR_NAME): cv.string, vol.Required(ATTR_LOCATION): cv.string},
+            extra=vol.ALLOW_EXTRA,
         ),
         supports_response=SupportsResponse.OPTIONAL,
     )
@@ -357,7 +429,14 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
         SERVICE_CONSUME_ITEM,
         consume_item,
         schema=vol.Schema(
-            {vol.Required(ATTR_NAME): cv.string, vol.Required(ATTR_AMOUNT): vol.Coerce(float)}
+            {
+                vol.Required(ATTR_NAME): cv.string,
+                vol.Optional(ATTR_AMOUNT): vol.Coerce(float),
+                vol.Optional(ATTR_PERCENTAGE): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+                vol.Optional(ATTR_TARGET_QUANTITY): vol.Coerce(float),
+                vol.Optional(ATTR_UNIT): cv.string,
+            },
+            extra=vol.ALLOW_EXTRA,
         ),
         supports_response=SupportsResponse.OPTIONAL,
     )
@@ -367,13 +446,15 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
         list_items,
         schema=vol.Schema(
             {
+                vol.Optional(ATTR_NAME): cv.string,
                 vol.Optional(ATTR_CATEGORY): cv.string,
                 vol.Optional(ATTR_LOCATION): cv.string,
                 vol.Optional("tag"): cv.string,
                 vol.Optional(ATTR_EXPIRES_WITHIN_DAYS): vol.All(vol.Coerce(int), vol.Range(min=0)),
                 vol.Optional(ATTR_INCLUDE_EXPIRED, default=True): cv.boolean,
                 vol.Optional(ATTR_LOW_STOCK_ONLY, default=False): cv.boolean,
-            }
+            },
+            extra=vol.ALLOW_EXTRA,
         ),
         supports_response=SupportsResponse.OPTIONAL,
     )
@@ -387,6 +468,12 @@ def _register_services(hass: HomeAssistant, manager: HomeManagerAgent) -> None:
         DOMAIN,
         SERVICE_SHOPPING_SUGGESTIONS,
         shopping_suggestions,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_REFRESH_DERIVED_FIELDS,
+        refresh_derived_fields,
         supports_response=SupportsResponse.OPTIONAL,
     )
 

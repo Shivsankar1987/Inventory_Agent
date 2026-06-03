@@ -14,6 +14,10 @@ The setup includes:
 - OpenAI cloud LLM natural-language parsing
 - Cloudflare Tunnel public endpoint
 - Alexa custom skill
+- Multiple-item add/delete through natural language
+- Optional purchase price, purchase store, and purchase currency fields
+- Echo Show/Alexa app card display using Alexa Simple Cards
+- Excel/CSV bulk import using normal Home Assistant services
 - Testing, troubleshooting, and low-CPU settings
 
 ## 1. Big Picture
@@ -289,7 +293,9 @@ USE inventory_db;
 Show all inventory:
 
 ```sql
-SELECT item_id, name, category, location, quantity, unit, bought_on, expiry_date, low_stock_threshold, notes, tags, updated_at
+SELECT item_id, name, category, location, quantity, unit, bought_on,
+       purchase_price, purchase_store, purchase_currency,
+       expiry_date, low_stock_threshold, notes, tags, updated_at
 FROM inventory_items
 ORDER BY category, location, name;
 ```
@@ -321,6 +327,13 @@ FROM inventory_items
 WHERE low_stock_threshold IS NOT NULL
   AND quantity <= low_stock_threshold
 ORDER BY category, name;
+```
+
+Rename older location values if needed:
+
+```sql
+UPDATE inventory_items SET location = 'basement' WHERE location = 'basement storage';
+UPDATE inventory_items SET location = 'medicine' WHERE location = 'medicine cabinet';
 ```
 
 Reset table if you need a clean start:
@@ -550,6 +563,28 @@ data:
     text: "add 6 tomatoes to the fridge, expires in 5 days"
 ```
 
+For adding multiple items:
+
+```yaml
+action: homeassistant.fire_event
+data:
+  event_type: home_manager_agent_text_command
+  event_data:
+    text: "add milk, tomatoes, and hand soap"
+```
+
+For deleting multiple items:
+
+```yaml
+action: homeassistant.fire_event
+data:
+  event_type: home_manager_agent_text_command
+  event_data:
+    text: "delete milk and tomatoes"
+```
+
+If you do not say the quantity, unit, location, category, purchase date, price, store, or expiry date, the agent stores those fields as unknown. It should not invent values.
+
 Important:
 
 The LLM is called only when natural-language text commands are fired. Daily checks and dashboard popups do not continuously call the LLM.
@@ -624,6 +659,141 @@ Useful scripts include:
 - Fridge Inventory
 - Basement Storage Inventory
 - Bathroom Inventory
+
+The recommended simple location names are:
+
+```text
+fridge
+freezer
+pantry
+basement
+bathroom
+laundry
+kitchen
+medicine
+```
+
+The database still allows custom locations, but these names work best in dropdowns and voice commands.
+
+## 19A. Bulk Export and Import With Excel
+
+The recommended method is the built-in Home Assistant GUI.
+
+Open this URL while you are logged into Home Assistant:
+
+```text
+http://homeassistant.local:8123/api/home_manager_agent/bulk
+```
+
+You will see two sections:
+
+- Download database
+- Upload edited Excel
+
+Click `Download Excel` to export all current MariaDB inventory rows.
+
+Edit the downloaded `home_manager_inventory.xlsx` file in Excel.
+
+Upload the edited file on the same page.
+
+If you want the database to exactly match the spreadsheet, tick:
+
+```text
+Replace database with this sheet
+```
+
+That option also deletes database items that are missing from the uploaded spreadsheet.
+
+Supported operations:
+
+```text
+add
+update
+delete
+remove
+```
+
+Columns:
+
+```text
+operation
+name
+item_type
+category
+location
+quantity
+unit
+bought_on
+days_since_bought
+purchase_price
+purchase_store
+purchase_currency
+expiry_date
+low_stock_threshold
+notes
+tags
+item_id
+updated_at
+```
+
+Rules:
+
+- Leave unknown fields blank.
+- Use `tags` as comma-separated text, for example `dairy,weekly`.
+- Use dates as `YYYY-MM-DD`.
+- For delete/remove, only `operation` and `name` are needed.
+- `days_since_bought`, `item_id`, and `updated_at` are system/reference fields.
+- The older command-line helper scripts in `examples/` still exist, but the GUI is easier and does not need a long-lived access token.
+
+Editable fields are:
+
+```text
+name
+item_type
+category
+location
+quantity
+unit
+bought_on
+purchase_price
+purchase_store
+purchase_currency
+expiry_date
+low_stock_threshold
+notes
+tags
+```
+
+## 19B. Produce and Leftover Rules
+
+Vegetables and fruits:
+
+- If `category` is `vegetables` or `fruits`, Home Manager treats it as produce.
+- If `bought_on` is missing, Home Manager uses today's date.
+- If `expiry_date` is missing, Home Manager sets it to 7 days after `bought_on`.
+- If fresh produce is added while an old item with the same name still exists, Home Manager renames the old item, for example `Tomatoes` becomes `old Tomatoes`, and keeps the new purchase as `Tomatoes`.
+- Quantity can be reduced by weight or percentage.
+- Example phrases:
+
+```text
+ask home manager to run reduce tomatoes by 50 percent
+ask home manager to run reduce tomatoes by 250 grams
+ask home manager to run reduce tomatoes to 500 grams
+ask home manager to run reduce apples to 1 kg
+```
+
+- `grams` and `kg` are converted to the item's stored unit when possible.
+- `days_since_bought` is stored in MariaDB and refreshed during the daily AppDaemon check.
+- The daily report lists produce that is 7 or more days old.
+
+Leftovers:
+
+- Say or enter names like `leftover rice` or `left over rice`.
+- Home Manager sets `item_type` to `leftover`, `category` to `leftovers`, and adds the `leftover` tag.
+- If `bought_on` is missing, Home Manager uses today's date.
+- If `expiry_date` is missing, Home Manager sets it to 2 days after `bought_on`.
+- Duplicate leftovers are allowed.
+- Ask `list leftover food in fridge` to get the leftover list with age in days.
 
 ## 20. Why We Need Cloudflare for Alexa
 
@@ -785,7 +955,7 @@ Create Skill
 Use:
 
 ```text
-Skill name: home manager or home keeper
+Skill name: home manager
 Primary locale: English (US)
 ```
 
@@ -814,13 +984,13 @@ Choose a simple invocation name.
 Recommended:
 
 ```text
-home keeper
+home manager
 ```
 
 You can say:
 
 ```text
-Alexa, ask home keeper what is in the fridge
+Alexa, ask home manager what is in the fridge
 ```
 
 Single-word names can be unreliable. Alexa may reserve or misunderstand words like `manager` or `jarvis`.
@@ -1023,6 +1193,14 @@ sb.add_request_handler(FallbackIntentHandler())
 lambda_handler = sb.lambda_handler()
 ```
 
+For Echo Show or Alexa app card display, use the updated example file from the repository:
+
+```text
+examples/alexa-hosted-python-lambda.py
+```
+
+That version uses Alexa Simple Cards. Alexa will still speak the answer, but screen devices can also show the same text. For richer layouts with tables and larger visual sections, use Alexa Presentation Language (APL) later.
+
 Click:
 
 ```text
@@ -1049,7 +1227,7 @@ Development
 Try:
 
 ```text
-ask home keeper what is in the fridge
+ask home manager what is in the fridge
 ```
 
 Expected:
@@ -1061,7 +1239,7 @@ milk: 2 liters in fridge, expires 2026-05-28
 Try:
 
 ```text
-ask home keeper what should i buy
+ask home manager what should i buy
 ```
 
 If you get:
@@ -1086,7 +1264,7 @@ I did not understand. Try asking what is in the fridge.
 then Alexa sent the request to FallbackIntent. Rebuild the model and try a phrase that includes the invocation name:
 
 ```text
-ask home keeper what is in the fridge
+ask home manager what is in the fridge
 ```
 
 ## 33. Test Alexa on Phone or Echo
@@ -1094,7 +1272,7 @@ ask home keeper what is in the fridge
 Use:
 
 ```text
-Alexa, ask home keeper what is in the fridge
+Alexa, ask home manager what is in the fridge
 ```
 
 If Alexa says:
@@ -1255,7 +1433,7 @@ Fix:
 - use invocation phrase:
 
 ```text
-Alexa, ask home keeper what is in the fridge
+Alexa, ask home manager what is in the fridge
 ```
 
 ## 37. Rebuild Order From Scratch

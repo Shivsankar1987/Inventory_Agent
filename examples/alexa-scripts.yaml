@@ -94,14 +94,14 @@ alexa_fridge_inventory:
         action: list
         location: fridge
 
-alexa_basement_storage_inventory:
-  alias: Basement Storage Inventory
+alexa_basement_inventory:
+  alias: Basement Inventory
   icon: mdi:warehouse
   sequence:
     - event: home_manager_agent_command
       event_data:
         action: list
-        location: basement storage
+        location: basement
 
 alexa_bathroom_inventory:
   alias: Bathroom Inventory

@@ -1,0 +1,287 @@
+# Extended OpenAI Conversation functions for Home Manager Agent.
+#
+# Paste these into:
+# Settings -> Voice Assistants -> your Extended OpenAI assistant -> Options -> Functions
+#
+# These functions let Extended OpenAI convert natural language directly into
+# Home Manager service calls. This bypasses Alexa and does not use the
+# AppDaemon LLM parser. MariaDB is updated by the custom integration services.
+
+- spec:
+    name: home_manager_add_item
+    description: >
+      Add or replace one household inventory item in Home Manager. Use this for
+      "add milk", "add tomatoes to fridge", "bought soap", "add leftover rice",
+      and similar inventory additions. For vegetables/fruits, category should be
+      vegetables or fruits. For leftovers, set item_type to leftover and category
+      to leftovers. Unknown fields should be omitted, not invented.
+    parameters:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Item name, for example milk, tomato, cluster beans, leftover rice.
+        item_type:
+          type: string
+          enum: [leftover, normal]
+          description: Use leftover only for leftover food. Otherwise omit or use normal.
+        category:
+          type: string
+          description: food, vegetables, fruits, leftovers, cleaning, home, medicine, soap, detergent, household, or general.
+        location:
+          type: string
+          description: fridge, freezer, pantry, basement, bathroom, laundry, kitchen, medicine, or another location.
+        quantity:
+          type: number
+          description: Numeric quantity only.
+        unit:
+          type: string
+          description: Unit such as grams, kg, liters, pcs, packets, bottle.
+        bought_on:
+          type: string
+          description: ISO date YYYY-MM-DD if user says purchase date.
+        purchase_price:
+          type: number
+          description: Purchase price if user says it.
+        purchase_store:
+          type: string
+          description: Store where it was bought.
+        purchase_currency:
+          type: string
+          description: Currency such as EUR, USD, INR.
+        expiry_date:
+          type: string
+          description: ISO date YYYY-MM-DD if user says expiry date.
+        low_stock_threshold:
+          type: number
+          description: Low stock threshold if user says it.
+        notes:
+          type: string
+          description: Extra item notes.
+        tags:
+          type: array
+          items:
+            type: string
+          description: Tags such as leftover, weekly, dairy.
+      required:
+        - name
+  function:
+    type: script
+    sequence:
+      - action: home_manager_agent.add_item
+        data:
+          name: "{{ name }}"
+          item_type: "{{ item_type | default(none) }}"
+          category: "{{ category | default(none) }}"
+          location: "{{ location | default(none) }}"
+          quantity: "{{ quantity | default(none) }}"
+          unit: "{{ unit | default(none) }}"
+          bought_on: "{{ bought_on | default(none) }}"
+          purchase_price: "{{ purchase_price | default(none) }}"
+          purchase_store: "{{ purchase_store | default(none) }}"
+          purchase_currency: "{{ purchase_currency | default(none) }}"
+          expiry_date: "{{ expiry_date | default(none) }}"
+          low_stock_threshold: "{{ low_stock_threshold | default(none) }}"
+          notes: "{{ notes | default(none) }}"
+          tags: "{{ tags | default([]) }}"
+
+- spec:
+    name: home_manager_remove_item
+    description: >
+      Remove one item from Home Manager inventory. Use this for delete/remove
+      commands. If the user says old tomato, name must be old tomato.
+    parameters:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Exact item name to remove.
+      required:
+        - name
+  function:
+    type: script
+    sequence:
+      - action: home_manager_agent.remove_item
+        data:
+          name: "{{ name }}"
+
+- spec:
+    name: home_manager_update_item
+    description: >
+      Update fields on an existing item without removing it. Use this for
+      correcting category, location, quantity, unit, dates, price, notes, or tags.
+      Omit fields the user did not mention.
+    parameters:
+      type: object
+      properties:
+        name:
+          type: string
+        item_type:
+          type: string
+        category:
+          type: string
+        location:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+        bought_on:
+          type: string
+        purchase_price:
+          type: number
+        purchase_store:
+          type: string
+        purchase_currency:
+          type: string
+        expiry_date:
+          type: string
+        low_stock_threshold:
+          type: number
+        notes:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+  function:
+    type: script
+    sequence:
+      - action: home_manager_agent.update_item
+        data:
+          name: "{{ name }}"
+          item_type: "{{ item_type | default(none) }}"
+          category: "{{ category | default(none) }}"
+          location: "{{ location | default(none) }}"
+          quantity: "{{ quantity | default(none) }}"
+          unit: "{{ unit | default(none) }}"
+          bought_on: "{{ bought_on | default(none) }}"
+          purchase_price: "{{ purchase_price | default(none) }}"
+          purchase_store: "{{ purchase_store | default(none) }}"
+          purchase_currency: "{{ purchase_currency | default(none) }}"
+          expiry_date: "{{ expiry_date | default(none) }}"
+          low_stock_threshold: "{{ low_stock_threshold | default(none) }}"
+          notes: "{{ notes | default(none) }}"
+          tags: "{{ tags | default([]) }}"
+
+- spec:
+    name: home_manager_move_item
+    description: Move an existing item to another inventory location.
+    parameters:
+      type: object
+      properties:
+        name:
+          type: string
+        location:
+          type: string
+          description: New location such as fridge, pantry, basement, bathroom, medicine.
+      required:
+        - name
+        - location
+  function:
+    type: script
+    sequence:
+      - action: home_manager_agent.move_item
+        data:
+          name: "{{ name }}"
+          location: "{{ location }}"
+
+- spec:
+    name: home_manager_consume_item
+    description: >
+      Reduce or set the remaining quantity of an existing item. Use amount for
+      "reduce by 100 grams"; use percentage for "reduce by 50 percent"; use
+      target_quantity for "reduce to 500 grams" or "set tomatoes to 500 grams".
+    parameters:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+          description: Amount to subtract from current quantity.
+        percentage:
+          type: number
+          description: Percent to subtract from current quantity, 0 to 100.
+        target_quantity:
+          type: number
+          description: Desired remaining quantity.
+        unit:
+          type: string
+          description: Unit such as grams, kg, liters, pcs.
+      required:
+        - name
+  function:
+    type: script
+    sequence:
+      - action: home_manager_agent.consume_item
+        data:
+          name: "{{ name }}"
+          amount: "{{ amount | default(none) }}"
+          percentage: "{{ percentage | default(none) }}"
+          target_quantity: "{{ target_quantity | default(none) }}"
+          unit: "{{ unit | default(none) }}"
+
+- spec:
+    name: home_manager_list_items
+    description: >
+      Ask Home Manager to list inventory items. Use filters only when the user
+      asks for a category, location, item name, tag, expiry window, or low stock.
+    parameters:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        location:
+          type: string
+        tag:
+          type: string
+        expires_within_days:
+          type: integer
+        low_stock_only:
+          type: boolean
+      required: []
+  function:
+    type: script
+    sequence:
+      - event: home_manager_agent_command
+        event_data:
+          action: list
+          name: "{{ name | default(none) }}"
+          category: "{{ category | default(none) }}"
+          location: "{{ location | default(none) }}"
+          tag: "{{ tag | default(none) }}"
+          expires_within_days: "{{ expires_within_days | default(none) }}"
+          low_stock_only: "{{ low_stock_only | default(false) }}"
+
+- spec:
+    name: home_manager_daily_check
+    description: Run Home Manager daily inventory check now.
+    parameters:
+      type: object
+      properties: {}
+      required: []
+  function:
+    type: script
+    sequence:
+      - event: home_manager_agent_command
+        event_data:
+          action: check
+
+- spec:
+    name: home_manager_shopping_suggestions
+    description: Ask Home Manager what should be bought soon based on expiry and low stock.
+    parameters:
+      type: object
+      properties: {}
+      required: []
+  function:
+    type: script
+    sequence:
+      - event: home_manager_agent_command
+        event_data:
+          action: shopping_suggestions

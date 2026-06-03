@@ -99,15 +99,15 @@ alexa_fridge_inventory:
         action: list
         location: fridge
 
-alexa_basement_storage_inventory:
-  alias: Basement Storage Inventory
+alexa_basement_inventory:
+  alias: Basement Inventory
   icon: mdi:warehouse
   mode: single
   sequence:
     - event: home_manager_agent_command
       event_data:
         action: list
-        location: basement storage
+        location: basement
 
 alexa_bathroom_inventory:
   alias: Bathroom Inventory
@@ -128,35 +128,42 @@ inventory_add_item:
       selector:
         text:
     category:
-      required: true
       selector:
         text:
     location:
-      required: true
       selector:
         select:
           options:
             - fridge
             - freezer
             - pantry
-            - basement storage
+            - basement
             - bathroom
             - laundry
             - kitchen
-            - medicine cabinet
+            - medicine
     quantity:
-      default: 1
       selector:
         number:
           min: 0
           mode: box
     unit:
-      default: pcs
       selector:
         text:
     bought_on:
       selector:
         date:
+    purchase_price:
+      selector:
+        number:
+          min: 0
+          mode: box
+    purchase_store:
+      selector:
+        text:
+    purchase_currency:
+      selector:
+        text:
     expiry_date:
       selector:
         date:
@@ -169,11 +176,14 @@ inventory_add_item:
     - service: home_manager_agent.add_item
       data:
         name: "{{ name }}"
-        category: "{{ category }}"
-        location: "{{ location }}"
-        quantity: "{{ quantity | default(1) }}"
-        unit: "{{ unit | default('pcs') }}"
+        category: "{{ category | default(none) }}"
+        location: "{{ location | default(none) }}"
+        quantity: "{{ quantity | default(none) }}"
+        unit: "{{ unit | default(none) }}"
         bought_on: "{{ bought_on | default(none) }}"
+        purchase_price: "{{ purchase_price | default(none) }}"
+        purchase_store: "{{ purchase_store | default(none) }}"
+        purchase_currency: "{{ purchase_currency | default(none) }}"
         expiry_date: "{{ expiry_date | default(none) }}"
         low_stock_threshold: "{{ low_stock_threshold | default(none) }}"
 
@@ -206,11 +216,11 @@ inventory_move_item:
             - fridge
             - freezer
             - pantry
-            - basement storage
+            - basement
             - bathroom
             - laundry
             - kitchen
-            - medicine cabinet
+            - medicine
   sequence:
     - service: home_manager_agent.move_item
       data:
@@ -247,14 +257,14 @@ inventory_list_fridge:
         action: list
         location: fridge
 
-inventory_list_basement_storage:
-  alias: Inventory List Basement Storage
+inventory_list_basement:
+  alias: Inventory List Basement
   mode: single
   sequence:
     - event: home_manager_agent_command
       event_data:
         action: list
-        location: basement storage
+        location: basement
 
 inventory_list_bathroom:
   alias: Inventory List Bathroom

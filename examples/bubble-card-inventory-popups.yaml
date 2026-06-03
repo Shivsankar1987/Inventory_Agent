@@ -1,183 +1,223 @@
 # Bubble Card dashboard example for Home Manager Agent.
 # Requires Bubble Card from HACS and the AppDaemon section sensors.
+#
+# Mobile fix:
+# This uses Bubble Card's standalone pop-up format with the popup content
+# inside each pop-up's `cards:` list. It avoids the mobile companion app
+# issue where the backdrop opens but the popup content stays invisible.
 
 type: vertical-stack
 cards:
-  - type: horizontal-stack
+  - type: grid
+    columns: 1
+    square: false
     cards:
       - type: custom:bubble-card
         card_type: button
         button_type: name
         name: Food_Inventory
         icon: mdi:food-apple
-        tap_action:
-          action: navigate
-          navigation_path: "#food_inventory"
+        button_action:
+          tap_action:
+            action: navigate
+            navigation_path: "#food_inventory"
 
       - type: custom:bubble-card
         card_type: button
         button_type: name
         name: Vegetables & Fruits
         icon: mdi:fruit-cherries
-        tap_action:
-          action: navigate
-          navigation_path: "#vegetables_fruits"
+        button_action:
+          tap_action:
+            action: navigate
+            navigation_path: "#vegetables_fruits"
 
       - type: custom:bubble-card
         card_type: button
         button_type: name
         name: Home_Inventory
         icon: mdi:home-variant
-        tap_action:
-          action: navigate
-          navigation_path: "#home_inventory"
+        button_action:
+          tap_action:
+            action: navigate
+            navigation_path: "#home_inventory"
 
   - type: custom:bubble-card
     card_type: pop-up
     hash: "#food_inventory"
     name: Food_Inventory
     icon: mdi:food-apple
-
-  - type: entities
-    title: Food_Inventory
-    entities:
-      - entity: sensor.home_manager_food_inventory
-        name: Items
-      - entity: sensor.home_manager_agent_expired_items
-        name: Expired
-      - entity: sensor.home_manager_agent_expiring_soon_items
-        name: Expiring soon
-      - entity: sensor.home_manager_agent_low_stock_items
-        name: Low stock
-
-  - type: markdown
-    content: |
-      {{ state_attr('sensor.home_manager_food_inventory', 'message') or 'No food items found.' }}
-
-  - type: horizontal-stack
+    popup_mode: adaptive-dialog
+    performance_mode: performance
+    margin: 8px
+    margin_top_mobile: 8px
+    width_desktop: 520px
+    close_by_clicking_outside: true
     cards:
-      - type: custom:bubble-card
-        card_type: button
-        button_type: name
-        name: Refresh
-        icon: mdi:refresh
-        tap_action:
-          action: call-service
-          service: homeassistant.fire_event
-          data:
-            event_type: home_manager_agent_command
-            event_data:
-              action: list
-              category: food
+      - type: entities
+        title: Food_Inventory
+        entities:
+          - entity: sensor.home_manager_food_inventory
+            name: Items
+          - entity: sensor.home_manager_agent_expired_items
+            name: Expired
+          - entity: sensor.home_manager_agent_expiring_soon_items
+            name: Expiring soon
+          - entity: sensor.home_manager_agent_low_stock_items
+            name: Low stock
 
-      - type: custom:bubble-card
-        card_type: button
-        button_type: name
-        name: Shopping
-        icon: mdi:cart-outline
-        tap_action:
-          action: call-service
-          service: homeassistant.fire_event
-          data:
-            event_type: home_manager_agent_command
-            event_data:
-              action: shopping_suggestions
+      - type: markdown
+        content: |
+          {{ state_attr('sensor.home_manager_food_inventory', 'message') or 'No food items found.' }}
+
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Refresh
+            icon: mdi:refresh
+            button_action:
+              tap_action:
+                action: call-service
+                service: homeassistant.fire_event
+                data:
+                  event_type: home_manager_agent_command
+                  event_data:
+                    action: list
+                    category: food
+
+          - type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Shopping
+            icon: mdi:cart-outline
+            button_action:
+              tap_action:
+                action: call-service
+                service: homeassistant.fire_event
+                data:
+                  event_type: home_manager_agent_command
+                  event_data:
+                    action: shopping_suggestions
 
   - type: custom:bubble-card
     card_type: pop-up
     hash: "#vegetables_fruits"
     name: Available Vegetables and Fruits
     icon: mdi:fruit-cherries
-
-  - type: entities
-    title: Available Vegetables and Fruits
-    entities:
-      - entity: sensor.home_manager_vegetables_fruits
-        name: Items
-      - entity: sensor.home_manager_agent_expiring_soon_items
-        name: Expiring soon
-      - entity: sensor.home_manager_agent_low_stock_items
-        name: Low stock
-
-  - type: markdown
-    content: |
-      {{ state_attr('sensor.home_manager_vegetables_fruits', 'message') or 'No vegetables or fruits found.' }}
-
-  - type: horizontal-stack
+    popup_mode: adaptive-dialog
+    performance_mode: performance
+    margin: 8px
+    margin_top_mobile: 8px
+    width_desktop: 520px
+    close_by_clicking_outside: true
     cards:
-      - type: custom:bubble-card
-        card_type: button
-        button_type: name
-        name: Vegetables
-        icon: mdi:carrot
-        tap_action:
-          action: call-service
-          service: homeassistant.fire_event
-          data:
-            event_type: home_manager_agent_command
-            event_data:
-              action: list
-              category: vegetables
+      - type: entities
+        title: Available Vegetables and Fruits
+        entities:
+          - entity: sensor.home_manager_vegetables_fruits
+            name: Items
+          - entity: sensor.home_manager_agent_expiring_soon_items
+            name: Expiring soon
+          - entity: sensor.home_manager_agent_low_stock_items
+            name: Low stock
 
-      - type: custom:bubble-card
-        card_type: button
-        button_type: name
-        name: Fruits
-        icon: mdi:fruit-grapes
-        tap_action:
-          action: call-service
-          service: homeassistant.fire_event
-          data:
-            event_type: home_manager_agent_command
-            event_data:
-              action: list
-              category: fruits
+      - type: markdown
+        content: |
+          {{ state_attr('sensor.home_manager_vegetables_fruits', 'message') or 'No vegetables or fruits found.' }}
+
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Vegetables
+            icon: mdi:carrot
+            button_action:
+              tap_action:
+                action: call-service
+                service: homeassistant.fire_event
+                data:
+                  event_type: home_manager_agent_command
+                  event_data:
+                    action: list
+                    category: vegetables
+
+          - type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Fruits
+            icon: mdi:fruit-grapes
+            button_action:
+              tap_action:
+                action: call-service
+                service: homeassistant.fire_event
+                data:
+                  event_type: home_manager_agent_command
+                  event_data:
+                    action: list
+                    category: fruits
 
   - type: custom:bubble-card
     card_type: pop-up
     hash: "#home_inventory"
     name: Home_Inventory
     icon: mdi:home-variant
-
-  - type: entities
-    title: Home_Inventory
-    entities:
-      - entity: sensor.home_manager_home_inventory
-        name: Items
-      - entity: sensor.home_manager_agent_low_stock_items
-        name: Low stock
-      - entity: sensor.home_manager_agent_last_daily_check
-        name: Last check
-
-  - type: markdown
-    content: |
-      {{ state_attr('sensor.home_manager_home_inventory', 'message') or 'No home inventory items found.' }}
-
-  - type: horizontal-stack
+    popup_mode: adaptive-dialog
+    performance_mode: performance
+    margin: 8px
+    margin_top_mobile: 8px
+    width_desktop: 520px
+    close_by_clicking_outside: true
     cards:
-      - type: custom:bubble-card
-        card_type: button
-        button_type: name
-        name: Cleaning
-        icon: mdi:spray-bottle
-        tap_action:
-          action: call-service
-          service: homeassistant.fire_event
-          data:
-            event_type: home_manager_agent_command
-            event_data:
-              action: list
-              category: cleaning
+      - type: entities
+        title: Home_Inventory
+        entities:
+          - entity: sensor.home_manager_home_inventory
+            name: Items
+          - entity: sensor.home_manager_agent_low_stock_items
+            name: Low stock
+          - entity: sensor.home_manager_agent_last_daily_check
+            name: Last check
 
-      - type: custom:bubble-card
-        card_type: button
-        button_type: name
-        name: Check
-        icon: mdi:clipboard-check-outline
-        tap_action:
-          action: call-service
-          service: homeassistant.fire_event
-          data:
-            event_type: home_manager_agent_command
-            event_data:
-              action: check
+      - type: markdown
+        content: |
+          {{ state_attr('sensor.home_manager_home_inventory', 'message') or 'No home inventory items found.' }}
+
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Cleaning
+            icon: mdi:spray-bottle
+            button_action:
+              tap_action:
+                action: call-service
+                service: homeassistant.fire_event
+                data:
+                  event_type: home_manager_agent_command
+                  event_data:
+                    action: list
+                    category: cleaning
+
+          - type: custom:bubble-card
+            card_type: button
+            button_type: name
+            name: Check
+            icon: mdi:clipboard-check-outline
+            button_action:
+              tap_action:
+                action: call-service
+                service: homeassistant.fire_event
+                data:
+                  event_type: home_manager_agent_command
+                  event_data:
+                    action: check

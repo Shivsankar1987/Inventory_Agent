@@ -83,6 +83,115 @@ class InventoryModelTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             inventory.consume("Milk", 0)
 
+    def test_missing_fields_stay_unknown(self):
+        item = InventoryItem.from_dict({"name": "Tomatoes"})
+
+        self.assertIsNone(item.category)
+        self.assertIsNone(item.location)
+        self.assertIsNone(item.quantity)
+        self.assertIsNone(item.unit)
+        self.assertIsNone(item.purchase_price)
+
+    def test_filter_by_name(self):
+        inventory = Inventory(
+            [
+                InventoryItem(name="Organic Milk"),
+                InventoryItem(name="Tomatoes"),
+            ]
+        )
+
+        results = inventory.filter_items(name="milk")
+
+        self.assertEqual([item.name for item in results], ["Organic Milk"])
+
+    def test_remove_ignores_leading_article(self):
+        inventory = Inventory([InventoryItem(name="Tomatoes")])
+
+        removed = inventory.remove("the tomatoes")
+
+        self.assertEqual(removed.name, "Tomatoes")
+        self.assertIsNone(inventory.get("tomatoes"))
+
+    def test_produce_defaults_to_one_week_expiry_and_age(self):
+        item = InventoryItem(
+            name="Tomatoes",
+            category="vegetables",
+            bought_on=date(2026, 5, 1),
+        )
+
+        item.apply_defaults(today=date(2026, 5, 5))
+
+        self.assertEqual(item.expiry_date, date(2026, 5, 8))
+        self.assertEqual(item.days_since_bought, 4)
+
+    def test_leftovers_allow_duplicate_entries(self):
+        inventory = Inventory()
+
+        first = inventory.add_or_update(
+            InventoryItem(name="leftover rice", location="fridge", bought_on=date(2026, 5, 1))
+        )
+        second = inventory.add_or_update(
+            InventoryItem(name="leftover rice", location="fridge", bought_on=date(2026, 5, 2))
+        )
+
+        self.assertNotEqual(first.item_id, second.item_id)
+        self.assertEqual(len(inventory.filter_items(tag="leftover")), 2)
+        self.assertEqual(first.expiry_date, date(2026, 5, 3))
+        self.assertEqual(second.expiry_date, date(2026, 5, 4))
+
+    def test_consume_converts_grams_from_kg_item(self):
+        inventory = Inventory([InventoryItem(name="Tomatoes", quantity=1, unit="kg")])
+
+        item = inventory.consume("tomatoes", 250, unit="grams")
+
+        self.assertAlmostEqual(item.quantity, 0.75)
+        self.assertEqual(item.unit, "kg")
+
+    def test_reduce_by_percent(self):
+        inventory = Inventory([InventoryItem(name="Apples", quantity=2, unit="kg")])
+
+        item = inventory.reduce_by_percent("apples", 50)
+
+        self.assertEqual(item.quantity, 1)
+        self.assertEqual(item.unit, "kg")
+
+    def test_set_quantity_converts_to_existing_unit(self):
+        inventory = Inventory([InventoryItem(name="Carrots", quantity=2, unit="kg")])
+
+        item = inventory.set_quantity("carrots", 500, unit="grams")
+
+        self.assertAlmostEqual(item.quantity, 0.5)
+        self.assertEqual(item.unit, "kg")
+
+    def test_adding_fresh_produce_renames_old_record(self):
+        inventory = Inventory(
+            [
+                InventoryItem(
+                    name="Tomatoes",
+                    category="vegetables",
+                    quantity=250,
+                    unit="grams",
+                    bought_on=date(2026, 5, 1),
+                )
+            ]
+        )
+
+        fresh = inventory.add_or_update(
+            InventoryItem(
+                name="Tomatoes",
+                category="vegetables",
+                quantity=1,
+                unit="kg",
+                bought_on=date(2026, 5, 10),
+            )
+        )
+
+        names = [item.name for item in inventory.filter_items(category="vegetables")]
+        self.assertIn("old Tomatoes", names)
+        self.assertIn("Tomatoes", names)
+        self.assertEqual(fresh.quantity, 1)
+        self.assertEqual(inventory.get("tomatoes").item_id, fresh.item_id)
+
 
 if __name__ == "__main__":
     unittest.main()

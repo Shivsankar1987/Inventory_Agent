@@ -1,0 +1,6 @@
+operation,item_id,item_key,name,category,location,quantity,unit,bought_on,purchase_price,purchase_store,purchase_currency,expiry_date,low_stock_threshold,notes,tags,amount,updated_at
+add,,,Milk,food,fridge,2,liters,2026-05-22,2.49,Lidl,EUR,2026-05-28,1,Fresh milk,"dairy,weekly",,
+add,,,Butter,food,fridge,500,grams,2026-05-22,3.99,Lidl,EUR,2026-07-01,,,,,
+delete,,,Tomatoes,,,,,,,,,,,,,,
+move,,,Hand soap,,bathroom,,,,,,,,,,,
+consume,,,Milk,,,,,,,,,,,,,1,
