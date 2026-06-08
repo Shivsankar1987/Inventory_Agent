@@ -226,37 +226,146 @@
 
 - spec:
     name: home_manager_list_items
+    description: List all Home Manager inventory database entries.
+    parameters:
+      type: object
+      properties: {}
+      required: []
+  function:
+    type: script
+    sequence:
+      - service: home_manager_agent.list_items
+        data: {}
+        response_variable: _function_result
+
+- spec:
+    name: home_manager_find_item_by_name
     description: >
-      Ask Home Manager to list inventory items. Use filters only when the user
-      asks for a category, location, item name, tag, expiry window, or low stock.
+      Return all database entries matching one item name, including full fields
+      such as location, quantity, bought date, price, store, expiry, notes, tags,
+      item id, and updated time. Use this for "where is milk", "database entries
+      for milk", "table of milk", "details of milk", or "do I have milk".
     parameters:
       type: object
       properties:
         name:
           type: string
-        category:
-          type: string
+      required:
+        - name
+  function:
+    type: script
+    sequence:
+      - service: home_manager_agent.list_items
+        data:
+          name: "{{ name }}"
+        response_variable: _function_result
+
+- spec:
+    name: home_manager_list_items_by_location
+    description: >
+      Return all database entries in one location such as fridge, freezer,
+      pantry, basement, bathroom, medicine, laundry, or kitchen.
+    parameters:
+      type: object
+      properties:
         location:
           type: string
+      required:
+        - location
+  function:
+    type: script
+    sequence:
+      - service: home_manager_agent.list_items
+        data:
+          location: "{{ location }}"
+        response_variable: _function_result
+
+- spec:
+    name: home_manager_list_items_by_category
+    description: >
+      Return all database entries in one category such as food, vegetables,
+      fruits, leftovers, cleaning, medicine, soap, detergent, home, or household.
+    parameters:
+      type: object
+      properties:
+        category:
+          type: string
+      required:
+        - category
+  function:
+    type: script
+    sequence:
+      - service: home_manager_agent.list_items
+        data:
+          category: "{{ category }}"
+        response_variable: _function_result
+
+- spec:
+    name: home_manager_list_items_by_tag
+    description: Return all database entries with one tag, for example leftover.
+    parameters:
+      type: object
+      properties:
         tag:
           type: string
-        expires_within_days:
-          type: integer
-        low_stock_only:
-          type: boolean
+      required:
+        - tag
+  function:
+    type: script
+    sequence:
+      - service: home_manager_agent.list_items
+        data:
+          tag: "{{ tag }}"
+        response_variable: _function_result
+
+- spec:
+    name: home_manager_list_low_stock_items
+    description: Return all database entries that are low stock.
+    parameters:
+      type: object
+      properties: {}
       required: []
   function:
     type: script
     sequence:
-      - event: home_manager_agent_command
-        event_data:
-          action: list
-          name: "{{ name | default(none) }}"
-          category: "{{ category | default(none) }}"
-          location: "{{ location | default(none) }}"
-          tag: "{{ tag | default(none) }}"
-          expires_within_days: "{{ expires_within_days | default(none) }}"
-          low_stock_only: "{{ low_stock_only | default(false) }}"
+      - service: home_manager_agent.list_items
+        data:
+          low_stock_only: true
+        response_variable: _function_result
+
+- spec:
+    name: home_manager_list_expiring_items
+    description: Return all database entries expiring within a number of days.
+    parameters:
+      type: object
+      properties:
+        expires_within_days:
+          type: integer
+      required:
+        - expires_within_days
+  function:
+    type: script
+    sequence:
+      - service: home_manager_agent.list_items
+        data:
+          expires_within_days: "{{ expires_within_days }}"
+        response_variable: _function_result
+
+- spec:
+    name: home_manager_list_locations
+    description: >
+      Return all inventory entries so the assistant can list unique recorded
+      locations and show which items are in each location.
+    parameters:
+      type: object
+      properties: {}
+      required: []
+  function:
+    type: script
+    sequence:
+      - service: home_manager_agent.list_items
+        data: {}
+        response_variable: _function_result
 
 - spec:
     name: home_manager_daily_check
